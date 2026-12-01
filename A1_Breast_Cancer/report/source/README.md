@@ -1,1 +1,1 @@
-aTeX source of the A1 report.
+LaTeX source of the A1 report.
