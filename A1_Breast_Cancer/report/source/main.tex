@@ -1,0 +1,181 @@
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage[margin=1.6cm,top=1.5cm,bottom=1.6cm,columnsep=0.6cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{microtype}
+
+\titleformat{\section}{\normalfont\bfseries\small\scshape}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\bfseries\itshape\small}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{5pt}{2pt}
+\titlespacing*{\subsection}{0pt}{3pt}{1pt}
+\captionsetup{font=footnotesize,labelfont=bf,skip=2pt}
+\setlength{\parskip}{0pt}
+\setlength{\parindent}{1em}
+\setlength{\textfloatsep}{5pt plus 2pt minus 2pt}
+\setlength{\floatsep}{4pt plus 2pt minus 2pt}
+\setlength{\intextsep}{4pt plus 2pt minus 2pt}
+\pagestyle{empty}
+
+\begin{document}
+
+% ---------------- Header ----------------
+\twocolumn[{%
+\begin{center}
+{\scriptsize THE UNIVERSITY OF LAHORE $\bullet$ DEPARTMENT OF INTELLIGENT SYSTEMS $\bullet$ AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\\[3pt]
+{\large\bfseries Task A1: Breast Cancer Diagnosis from Cell-Nucleus Measurements}\\[3pt]
+{\small Alisha Jahangir \,|\, Roll No.\ 70177883 \,|\, Section A-11200}\\[1pt]
+{\scriptsize Repository: \url{https://github.com/70177883-create/AI101-ML-Assignment-70177883} \,|\, Instructor: Dr.\ Muhammad Awais}
+\end{center}
+\vspace{2pt}
+}]
+
+% ---------------- 1 ----------------
+\section{Introduction}
+Early diagnosis greatly improves breast cancer outcomes, and measurements from digitised fine-needle aspirate (FNA) images can train models to classify a mass as malignant or benign. 
+We compared Logistic Regression, an RBF-kernel SVM and Random Forest on the Breast Cancer Wisconsin (Diagnostic) dataset (569 samples, 30 features) with a stratified 80/20 split, scaling inside a Pipeline, 5-fold CV tuning and one test evaluation. the SVM reached test recall 0.9286 and F1 0.9630 (precision 1.000); lowering the threshold to 0.4 raised recall to 0.9524 with precision 0.9756.
+
+% ---------------- 2 ----------------
+\section{Problem Statement}
+Given $\mathbf{x}\in\mathbb{R}^{30}$ describing the cell nuclei of a digitised FNA image of a breast mass, learn $f:\mathbf{x}\mapsto y\in\{0,1\}$, where $y=1$ is malignant (positive class). This is supervised binary classification. Because a false negative is far more costly than a false positive, success is measured by malignant recall, F1 and ROC-AUC; accuracy is not sufficient since the classes are imbalanced (212 malignant vs.\ 357 benign).
+
+% ---------------- 3 ----------------
+\section{Dataset Used}
+We used the Breast Cancer Wisconsin (Diagnostic) dataset (UCI id 17) \cite{wbcd}, loaded with \texttt{sklearn.datasets.load\_breast\_cancer()}. It has 569 FNA images, each described by the mean, standard error and ``worst'' value of ten nucleus properties (radius, texture, perimeter, area, smoothness, compactness, concavity, concave points, symmetry, fractal dimension), i.e.\ 30 numeric features. Malignant was recoded as 1. No missing values were found, so no rows were removed; scaling is done inside a Pipeline and fitted on training data only.
+
+% ---------------- 4 ----------------
+\section{Dataset Statistics}
+Table~\ref{tab:stats} summarises the data. Many features are strongly correlated (e.g.\ radius, perimeter and area; 7 features exceeded $|r|>0.95$ in the training set, see Fig.~\ref{fig:heat}). Fig.~\ref{fig:eda} shows the class balance.
+
+\begin{table}[ht]
+\centering
+\caption{Dataset statistics.}\label{tab:stats}
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+Property & Value \\
+\midrule
+Samples (after cleaning) & 569 \\
+Features (numeric / categorical / text) & 30 / 0 / 0 \\
+Target classes & benign 357, malignant 212 \\
+Missing values & 0 \\
+Train / validation / test & 455 / -- / 114 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[b]
+\centering
+\IfFileExists{class_dist.png}{\includegraphics[height=3.0cm]{class_dist.png}}{\fbox{\footnotesize Upload class\_dist.png}}
+\caption{Class distribution (benign 357, malignant 212).}\label{fig:eda}
+\end{figure}
+
+\begin{figure}[b]
+\centering
+\IfFileExists{corr_heatmap.png}{\includegraphics[height=4.4cm]{corr_heatmap.png}}{\fbox{\footnotesize Upload corr\_heatmap.png}}
+\caption{Correlation heat-map of the 30 features.}\label{fig:heat}
+\end{figure}
+
+% ---------------- 5 ----------------
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised binary classification. Three models were compared: Logistic Regression (linear baseline), SVM with RBF kernel (non-linear kernel model) and Random Forest (tree ensemble). Standardisation is applied inside a Pipeline for Logistic Regression and SVM. Platform: Google Colab (CPU).
+
+\subsection{Data Split Approach}
+A stratified 80/20 train/test split with random seed 42 gave 455 training and 114 test samples. Hyperparameters were tuned with GridSearchCV using 5-fold stratified cross-validation (scoring: F1 of the malignant class) on the training set only. Because the scaler is inside the Pipeline, it is fitted on training folds only, which prevents leakage. The test set was used once, for the final evaluation.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} lists the search spaces, selected values and CV F1 (mean $\pm$ std).
+
+\begin{table}[ht]
+\centering
+\caption{Hyperparameter settings.}\label{tab:params}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Model & Search space & Selected & CV F1 \\
+\midrule
+Log.\ Reg. & $C\in\{0.01,0.1,1,10,100\}$ & $C=1$ & $0.9640\pm0.0207$ \\
+SVM (RBF) & $C\in\{0.1,1,10,100\}$, & $C=10$, & $0.9674\pm0.0114$ \\
+ & $\gamma\in\{$scale$,0.01,0.001\}$ & $\gamma=$ scale & \\
+Random Forest & trees $\in\{100,300\}$, & trees $=100$, & $0.9553\pm0.0284$ \\
+ & depth $\in\{$None$,5,10\}$ & depth $=5$ & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------- 6 ----------------
+\section{Results and Analysis}
+\subsection{Results}
+All models were evaluated once on the same test set (114 samples, 42 malignant); malignant is the positive class (Tables~\ref{tab:res} and \ref{tab:cm}, Fig.~\ref{fig:cm}).
+
+\begin{table}[ht]
+\centering
+\caption{Test-set results. Best value per column in bold.}\label{tab:res}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & Acc. & Prec. & Recall & F1 & ROC-AUC \\
+\midrule
+Log.\ Reg. & 0.9649 & 0.9750 & \textbf{0.9286} & 0.9512 & \textbf{0.9960} \\
+SVM (RBF) & \textbf{0.9737} & \textbf{1.0000} & \textbf{0.9286} & \textbf{0.9630} & 0.9927 \\
+Random Forest & \textbf{0.9737} & \textbf{1.0000} & \textbf{0.9286} & \textbf{0.9630} & 0.9950 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\IfFileExists{roc_curves.png}{\includegraphics[width=0.8\columnwidth]{roc_curves.png}}{\fbox{\parbox{0.7\columnwidth}{\centering\footnotesize Upload roc\_curves.png to Overleaf}}}
+\caption{ROC curves of the three models on the test set.}\label{fig:cm}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{Confusion matrix of the SVM (RBF) on the test set (threshold 0.5).}\label{tab:cm}
+\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & Predicted benign & Predicted malignant \\
+\midrule
+Actual benign & 72 & 0 \\
+Actual malignant & 3 & 39 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Analysis}
+\textbf{Best model and accuracy.} The SVM had the best CV F1, but the models are close relative to the fold-to-fold variation. On the test set SVM and Random Forest were identical (accuracy 0.9737, precision 1.000, recall 0.9286, F1 0.9630), Logistic Regression slightly lower; all three missed 3 of 42 malignant cases, so no model is clearly superior. Accuracy alone is misleading: 0.96--0.97 accuracy hides about 7\% missed cancers.
+
+\textbf{Threshold.} The threshold chosen from training out-of-fold predictions was 0.5, but test recall there was 0.9286 (FN = 3, FP = 0). At 0.4 recall rose to 0.9524 (FN = 2, FP = 1) at a precision cost of 0.0244; at 0.2 and 0.1 recall reached 0.9762 but precision fell to 0.8913 and 0.8200. The 0.4 value was read from test results for analysis only.
+
+\textbf{Features.} Logistic Regression ranked worst texture (1.434) and radius error (1.233) highest; Random Forest ranked worst area (0.153) and worst concave points (0.135). Mean concave points is in both top fives. Dropping the 7 highly correlated features (Fig.~\ref{fig:heat}) changed the SVM's CV F1 from $0.9674\pm0.0114$ to $0.9592\pm0.0162$, within the fold-to-fold std.
+
+\textbf{Limitations.} Small dataset and grids; results may vary with another split.
+
+% ---------------- 7 ----------------
+\section{Conclusion}
+The SVM (RBF) was selected as best, with test F1 0.9630 and ROC-AUC 0.9927, although all three models performed almost the same and missed 3 of 42 malignant cases at threshold 0.5. Lowering the threshold to 0.4 raised recall to 0.9524 for a precision cost of 0.0244, and dropping correlated features did not noticeably change CV F1. Future work: repeated cross-validation, gradient boosting and probability calibration.
+
+% ---------------- Disclosure ----------------
+\section*{AI Use Disclosure}
+\footnotesize
+I used Claude (Anthropic) for explaining the assignment requirements, generating and debugging the notebook code, and drafting and polishing the wording of the report text. The following parts were generated or substantially assisted by AI: all notebook cells of the A1 notebook and the text of the report sections. I verified this content by running every cell myself in Google Colab, checking the outputs against the reported tables, and reading the library documentation. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+% ---------------- References ----------------
+\begin{thebibliography}{9}
+\footnotesize
+\bibitem{wbcd} W.\ H.\ Wolberg, W.\ N.\ Street, O.\ L.\ Mangasarian, ``Breast Cancer Wisconsin (Diagnostic),'' UCI Machine Learning Repository, 1995. \url{https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic}
+\bibitem{sk} F.\ Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' JMLR, vol.\ 12, pp.\ 2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}
+
