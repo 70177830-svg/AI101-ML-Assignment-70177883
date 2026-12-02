@@ -16,7 +16,8 @@
 - A1 report: A1_Breast_Cancer/report/70177883_A1_Report.pdf
 - B3 notebook: B3_Clothing_Reviews/B3_Notebook.ipynb
 - B3 report: B3_Clothing_Reviews/report/70177883_B3_Report.pdf
-- C3 notebook and report: to be added
+- C3 notebook: C3_Image_Captioning/C3_Notebook.ipynb
+- C3 report: C3_Image_Captioning/report/70177883_C3_Report.pdf
 
 ## How to run
 Install the packages listed in requirements.txt and run each notebook from top to bottom (Google Colab or Jupyter). Dataset download instructions are in each task folder's data/README.md.
