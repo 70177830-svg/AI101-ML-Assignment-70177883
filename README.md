@@ -4,7 +4,7 @@
 |---|---|
 | Name | Alisha Jahangir |
 | Roll No. | 70177883 |
-| Section | A-11200 |
+| Section | A |
 
 ## Tasks attempted
 - Pool A: A1 - Breast Cancer Diagnosis
