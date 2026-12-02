@@ -1,0 +1,146 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{url}
+\usepackage{hyperref}
+
+\setlength{\textfloatsep}{6pt plus 1pt minus 2pt}
+\setlength{\floatsep}{5pt plus 1pt minus 2pt}
+\setlength{\intextsep}{6pt plus 1pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{2pt}
+
+\title{\vspace{-0.4cm}Task A2: Predicting Concrete Compressive Strength}
+
+\author{\IEEEauthorblockN{Alisha \quad Roll No. 70177883 \quad | \quad Section A}
+\IEEEauthorblockA{Department of Intelligent Systems, The University of Lahore \\
+AI-101 Introduction to Artificial Intelligence \quad | \quad Instructor: Dr. Muhammad Awais, AI Architect \\
+Repository: \url{https://github.com/70177830-svg/AI101-ML-Assignment-70177883}}\vspace{-0.4cm}}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+Predicting concrete compressive strength from mix proportions and curing age helps engineers plan quality control without waiting weeks for physical lab tests[cite: 6]. Using the UCI Concrete Compressive Strength dataset (1,030 samples, 8 numeric inputs) with an 80/20 split, 5-fold CV on the training set, and engineered \texttt{water\_cement\_ratio} and \texttt{log\_age} features, \textbf{MLPRegressor} achieved the best test performance with \textbf{4.7515 MPa} RMSE, \textbf{3.3037 MPa} MAE, and \textbf{0.9243} $R^2$[cite: 6, 23, 24].
+
+\section{Problem Statement}
+Given input features $x \in \mathbb{R}^{d}$ (concrete mix ingredients in $\text{kg/m}^3$ and curing age in days), we learn a supervised regression function $f : x \mapsto \hat{y}$ to predict compressive strength $y \in \mathbb{R}_{+}$ in MPa, evaluated via RMSE, MAE, and $R^2$ on a held-out test set while handling non-linear age growth, right-skewed curing ages, and zero data leakage[cite: 6, 15, 22].
+
+\section{Dataset Used}
+We used the \textit{Concrete Compressive Strength} dataset from the UCI Machine Learning Repository (ID 165)[cite: 6, 20]. It contains 1,030 laboratory records with 8 numeric inputs (\texttt{Cement}, \texttt{Blast Furnace Slag}, \texttt{Fly Ash}, \texttt{Water}, \texttt{Superplasticizer}, \texttt{Coarse Aggregate}, \texttt{Fine Aggregate}, \texttt{Age}) and target \texttt{CompressiveStrength} (2.33--82.60 MPa) with zero missing values. Removing 25 exact duplicate rows prior to splitting prevented train/test leakage, leaving 1,005 unique samples.
+
+\section{Dataset Statistics}
+Table~\ref{tab:stats} summarizes the cleaned dataset and split sizes, while Fig.~\ref{fig:eda} shows raw distributions and the strong right-skew in \texttt{Age}.
+
+\begin{table}[h]
+\centering
+\caption{Dataset statistics after deduplication.}
+\label{tab:stats}
+\footnotesize
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Samples (raw / cleaned) & 1,030 / 1,005 (25 duplicates removed) \\
+Features (base / engineered) & 8 numeric / +2 (\texttt{water\_cement\_ratio}, \texttt{log\_age}) \\
+Target range (MPa) & 2.33 -- 82.60 (0.0\% missing) \\
+Train / Test split (80/20) & 804 / 201 (\texttt{seed=42}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.88\linewidth]{fig_eda_histograms.png}
+\caption{Distributions of numeric inputs and target strength (showing skewed \texttt{Age}).}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+We formulated a supervised regression task comparing \textbf{Linear Regression} (baseline), \textbf{Polynomial + Ridge Regression}, \textbf{Random Forest}, and \textbf{MLPRegressor}. Two domain features were added: $\text{water/cement ratio} = \text{Water}/\text{Cement}$ and $\log(1+\text{Age})$. All scalers and polynomial expansions were wrapped inside scikit-learn \texttt{Pipeline} objects.
+
+\subsection{Data Split Approach}
+The 1,005 deduplicated rows were split 80/20 into train (804) and test (201) sets (\texttt{random\_state=42}). Hyperparameters were tuned using 5-fold CV (\texttt{KFold(5, shuffle=True, random\_state=42)}) strictly on the training set to prevent leakage, and the test set was evaluated once.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} lists searched and selected hyperparameters on the engineered feature set.
+
+\begin{table}[h]
+\centering
+\caption{Hyperparameter settings (engineered features).}
+\label{tab:params}
+\scriptsize
+\begin{tabular}{p{1.8cm}p{3.2cm}p{2.3cm}}
+\toprule
+\textbf{Model} & \textbf{Search Space} & \textbf{Selected} \\
+\midrule
+LinearReg. & Default (with StandardScaler) & Default \\
+PolyRidge & $\text{deg}\in\{2,3\}$, $\alpha\in\{0.1,1,10,50\}$ & $\text{deg}=3$, $\alpha=10.0$ \\
+RandomForest & $n\in\{200,400\}$, depth$\in\{\text{None},12,20\}$, leaf$\in\{1,2,5\}$ & $n=400$, depth$=\text{None}$, leaf$=1$ \\
+MLPRegressor & layers$\in\{(64,32),(128,64)\}$, $\alpha\in\{10^{-4},10^{-2}\}$ & $(128,64)$, $\alpha=0.01$, early\_stop \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+Table~\ref{tab:results} compares 5-fold CV RMSE ($\text{mean}\pm\text{std}$) and test metrics across base and engineered features. Fig.~\ref{fig:pred} and Fig.~\ref{fig:imp} show diagnostic plots and feature importances.
+
+\begin{table}[h]
+\centering
+\caption{5-fold CV and test results (best test values in bold).}
+\label{tab:results}
+\scriptsize
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Features} & \textbf{Model} & \textbf{CV RMSE} & \textbf{Test RMSE} & \textbf{MAE} & \textbf{$R^2$} \\
+\midrule
+Base (8) & LinearReg. & $10.20\pm0.15$ & 11.1913 & 8.8953 & 0.5802 \\
+Base (8) & PolyRidge & $6.42\pm0.40$ & 6.9487 & 4.9772 & 0.8381 \\
+Base (8) & RandomForest & $5.34\pm0.48$ & 5.2067 & 3.5314 & 0.9091 \\
+Base (8) & MLPRegressor & $6.18\pm0.45$ & 6.1987 & 4.3132 & 0.8712 \\
+\midrule
+Eng. (+2) & LinearReg. & $6.83\pm0.17$ & 7.4416 & 5.7484 & 0.8144 \\
+Eng. (+2) & PolyRidge & $5.44\pm0.49$ & 5.4593 & 3.8073 & 0.9001 \\
+Eng. (+2) & RandomForest & $\mathbf{5.16\pm0.34}$ & 4.8737 & 3.3594 & 0.9204 \\
+Eng. (+2) & MLPRegressor & $5.37\pm0.39$ & \textbf{4.7515} & \textbf{3.3037} & \textbf{0.9243} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.88\linewidth]{fig_pred_vs_actual_residuals.png}
+\caption{Predicted vs. actual strength and residuals for MLPRegressor (test set).}
+\label{fig:pred}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.82\linewidth]{fig_feature_importance.png}
+\caption{Random Forest feature importances (engineered feature set).}
+\label{fig:imp}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{Linear baseline limitation:} Linear regression assumes additive linear effects, violating the logarithmic strength--age curve and binder--water interactions ($R^2 = 0.5802$ on raw features).
+
+\textbf{Impact of engineered features:} Adding \texttt{water\_cement\_ratio} and \texttt{log\_age} improved every model: Linear Regression RMSE fell from $11.19$ to $7.44$ MPa, PolyRidge from $6.95$ to $5.46$ MPa, MLPRegressor from $6.20$ to $4.75$ MPa, and Random Forest from $5.21$ to $4.87$ MPa.
+
+\textbf{Errors \& feature importance:} Mean absolute error by curing age was $2.281$ MPa ($\le 14\text{d}$, $n=68$), peaked at $4.234$ MPa ($15\text{--}28\text{d}$, $n=77$, rapid strength gain phase), $3.450$ MPa ($29\text{--}90\text{d}$, $n=27$), and $3.097$ MPa ($>90\text{d}$, $n=29$). Fig.~\ref{fig:imp} shows \texttt{water\_cement\_ratio}, \texttt{Age}, \texttt{log\_age}, \texttt{Blast Furnace Slag}, and \texttt{Superplasticizer} as top drivers.
+
+\section{Conclusion}
+Adding \texttt{water\_cement\_ratio} and \texttt{log\_age} with non-linear models beat the linear baseline ($R^2$ up from $0.5802$ to $0.8144$), with \textbf{MLPRegressor} achieving the lowest test RMSE (\textbf{4.7515 MPa}) and errors highest in the 15--28d group (MAE $4.234$ MPa)[cite: 23, 24, 25]. Next, we would test gradient boosting models (LightGBM/XGBoost) and additional mix ratios[cite: 6].
+
+\section*{AI Use Disclosure}
+I used Google Gemini for structuring the Python experimentation workflow and formatting the LaTeX report[cite: 16, 21]. The following parts were generated or substantially assisted by AI: scikit-learn pipeline boilerplate and LaTeX table formatting[cite: 16, 21]. I verified this content by running all cells top-to-bottom in Google Colab and confirming every number against notebook outputs[cite: 16, 22]. All experiments, results and analysis in this report were produced and checked by me, and I take full responsibility for this work[cite: 16, 22].
+
+\begin{thebibliography}{9}
+\bibitem{yeh1998} I.-C. Yeh, ``Modeling of strength of high-performance concrete using artificial neural networks,'' \textit{Cement and Concrete Research}, vol. 28, no. 12, pp. 1797--1808, 1998. UCI ID 165: \url{https://archive.ics.uci.edu/dataset/165/concrete+compressive+strength}
+\bibitem{sklearn} F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \textit{JMLR}, vol. 12, pp. 2825--2830, 2011[cite: 22].
+\end{thebibliography}
+
+\end{document}
