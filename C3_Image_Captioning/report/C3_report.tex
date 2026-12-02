@@ -1,1 +1,119 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[margin=0.7in,columnsep=0.28in,top=0.55in,bottom=0.6in]{geometry}
+\usepackage{graphicx,booktabs,amsmath,amssymb,float,caption,xcolor,hyperref,titlesec}
+\hypersetup{colorlinks=true,urlcolor=blue!60!black,linkcolor=black,citecolor=black}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\setlength{\parskip}{2pt}\setlength{\parindent}{0pt}
+\setlength{\textfloatsep}{6pt}\setlength{\intextsep}{6pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{6pt}{2pt}
+\titlespacing*{\subsection}{0pt}{4pt}{1pt}
+\graphicspath{{./}}
+
+\begin{document}
+\twocolumn[{%
+\centering
+{\footnotesize\scshape The University of Lahore \,$\bullet$\, Department of Intelligent Systems \,$\bullet$\, AI-101 Introduction to Artificial Intelligence}\\[4pt]
+{\LARGE\bfseries Task [C3]: Image Captioning with a CNN Encoder\\and an LSTM Decoder on Flickr8k}\\[4pt]
+{\normalsize Alisha Jahangir \;|\; Roll No.\ 70177883 \;|\; Section A}\\[1pt]
+{\small Repository: \url{https://github.com/70177883-create/AI101-ML-Assignment-70177883} \;|\; Instructor: Dr.\ Muhammad Awais, AI Architect}\\[2pt]
+\rule{\textwidth}{0.6pt}\\[2pt]
+}]
+
+\section{Introduction}
+Image captioning, describing an image in natural language, supports accessibility tools and image search. We train two encoder--decoder models on Flickr8k: a frozen ImageNet CNN (ResNet-50 for Model~1, EfficientNetB0 for Model~2) encodes the image and an LSTM decoder generates the caption word by word. We compare greedy decoding with beam search ($k=3,5$) using corpus BLEU-1 to BLEU-4 on 1,091 test images. Model~2 with beam search $k=5$ performed best, reaching a BLEU-4 of 0.1832.
+
+\section{Problem Statement}
+Given an RGB image $x\in\mathbb{R}^{224\times224\times3}$, learn $f: x\mapsto y$, where $y=(w_1,\dots,w_T)$ is an English caption over a 2,551-word vocabulary. This is supervised image $\rightarrow$ text learning, modelling $P(w_t\mid x,w_{<t})$, evaluated by corpus BLEU-1 to BLEU-4 against five references per image. Constraints: the dataset is small and one image has many valid captions, so BLEU is only a rough proxy; the split is done by image to avoid leakage.
+
+\section{Dataset Used}
+Flickr8k~\cite{hodosh2013} from Kaggle (\texttt{adityajn105/flickr8k}, CC0-1.0): 8,091 photos with five human captions each (40,455 captions). Cleaning: captions were lowercased and non-letters removed (no rows removed); words with training frequency below 5 map to \texttt{<unk>}, reducing the vocabulary from 7,399 to 2,551.
+
+\section{Dataset Statistics}
+\begin{table}[H]
+\centering\small
+\caption{Dataset statistics.}\label{tab:stats}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Property & Value \\
+\midrule
+Images / captions & 8,091 / 40,455 \\
+Caption length, mean / median & 10.81 / 10 \\
+Vocabulary before / after & 7,399 / 2,551 \\
+Max sequence length & 38 \\
+Train / val / test images & 6,000 / 1,000 / 1,091 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\columnwidth]{fig_top_words.png}
+\caption{The 15 most frequent training words.}\label{fig:top}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised image $\rightarrow$ text transfer learning. Model~1 (baseline) uses a frozen ResNet-50~\cite{he2016}, Model~2 a frozen EfficientNetB0~\cite{tan2019}; pooled image features are cached. Both share a merge decoder~\cite{tanti2018}: image feature $\rightarrow$ Dense(256); caption prefix $\rightarrow$ Embedding(256) $\rightarrow$ LSTM(256); the two are added, passed through Dense(256) and a softmax over the vocabulary. Decoding is greedy or beam search ($k=3,5$), with finished beams ranked by length-normalised log-probability.
+
+\subsection{Data Split Approach}
+Images were shuffled (seed 42) and split \emph{by image} into 6,000 / 1,000 / 1,091 train / validation / test, so the five captions of an image stay together. The vocabulary uses training captions only; validation is for early stopping and the test set only for the final BLEU. No k-fold CV was used.
+
+\subsection{Parameter Settings}
+Hyperparameters were fixed, not searched (Table~\ref{tab:hp}). Both models stopped after 7 epochs, best validation loss at epoch 4.
+\begin{table}[H]
+\centering\footnotesize
+\caption{Hyperparameter settings.}\label{tab:hp}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.85in}p{0.7in}p{1.4in}@{}}
+\toprule
+Model & Search space & Selected \\
+\midrule
+Models 1 and 2 & fixed, no search & embed/LSTM/dense 256, dropout 0.5, Adam, lr $10^{-3}$, batch 256, max 20 epochs, patience 3 \\
+Decoding & greedy, $k{=}3$, $k{=}5$ & all three evaluated \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+\begin{table}[H]
+\centering\scriptsize
+\caption{Test-set results (B-$n$ = BLEU-$n$; Dist.\ = distinct words). Best in bold.}\label{tab:res}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+Model & Decod. & B-1 & B-2 & B-3 & B-4 & Dist. \\
+\midrule
+M1 (ResNet50) & greedy & 0.5416 & 0.3683 & 0.2424 & 0.1591 & 323 \\
+M1 (ResNet50) & beam 3 & 0.5560 & 0.3817 & 0.2587 & 0.1732 & 322 \\
+M1 (ResNet50) & beam 5 & 0.5547 & 0.3778 & 0.2543 & 0.1710 & 326 \\
+M2 (EffNetB0) & greedy & 0.5302 & 0.3608 & 0.2360 & 0.1532 & 406 \\
+M2 (EffNetB0) & beam 3 & 0.5587 & 0.3882 & 0.2652 & 0.1795 & 410 \\
+M2 (EffNetB0) & beam 5 & \textbf{0.5634} & \textbf{0.3917} & \textbf{0.2690} & \textbf{0.1832} & 403 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{fig_loss_curves.png}
+\caption{Training and validation loss of both models.}\label{fig:loss}
+\end{figure}
+
+\subsection{Analysis}
+Model~2 with beam search $k=5$ wins on all four BLEU scores (BLEU-4 0.1832 vs.\ 0.1732 for the best Model~1 setting). Beam search raised BLEU-4 for both models (+0.0141 and +0.0300) but not vocabulary diversity, and it made captions more generic: with $k=5$ Model~1 produced 812 distinct captions for 1,091 images (866 with greedy), and one caption was repeated 25 times. Validation loss is lowest at epoch 4 and then rises (Figure~\ref{fig:loss}), so both models overfit; early stopping restored the best weights. Typical errors are wrong object counts or colours and generic sentences that fit many scenes. Limitations: BLEU is a rough proxy, pooled features lose spatial detail, and each model was trained once, so small gaps (e.g.\ $k=3$ vs.\ $k=5$ for Model~1) may be noise.
+
+\section{Conclusion}
+Model~2 (EfficientNetB0) with beam search $k=5$ worked best (BLEU-4 0.1832); beam search improved BLEU but not diversity. Next we would try attention over spatial features and a pretrained BLIP baseline.
+
+\section*{AI Use Disclosure}
+I used Claude (Anthropic) to help write and debug the notebook cells and to draft this report. I verified the content by running every cell myself and checking all numbers against the notebook output. All experiments, results and analysis were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{9}\footnotesize
+\bibitem{hodosh2013} M. Hodosh, P. Young and J. Hockenmaier, ``Framing image description as a ranking task: Data, models and evaluation metrics,'' \emph{J.\ Artificial Intelligence Research}, vol.~47, pp.~853--899, 2013. \url{https://www.kaggle.com/datasets/adityajn105/flickr8k}
+\bibitem{he2016} K. He, X. Zhang, S. Ren and J. Sun, ``Deep residual learning for image recognition,'' in \emph{Proc.\ CVPR}, 2016, pp.~770--778.
+\bibitem{tan2019} M. Tan and Q. Le, ``EfficientNet: Rethinking model scaling for convolutional neural networks,'' in \emph{Proc.\ ICML}, 2019, pp.~6105--6114.
+\bibitem{tanti2018} M. Tanti, A. Gatt and K. Camilleri, ``Where to put the image in an image caption generator,'' \emph{Natural Language Engineering}, vol.~24, no.~3, pp.~467--489, 2018.
+\end{thebibliography}
+\end{document}
 
