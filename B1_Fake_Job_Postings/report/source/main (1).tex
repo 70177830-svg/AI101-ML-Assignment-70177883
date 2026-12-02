@@ -1,0 +1,137 @@
+\documentclass[conference,10pt,a4paper]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage{cite}
+
+\setlength{\textfloatsep}{5pt plus 2pt minus 2pt}
+\setlength{\floatsep}{5pt plus 2pt minus 2pt}
+\setlength{\intextsep}{5pt plus 2pt minus 2pt}
+
+\begin{document}
+
+\title{Task B1: Fraudulent Job Posting Detection on EMSCAD}
+
+\author{
+\IEEEauthorblockN{Alisha}
+\IEEEauthorblockA{Roll No. 70177883 $|$ Section A\\
+Repository: \url{https://github.com/70177883-create/AI101-ML-Assignment-70177883}\\
+Instructor: Dr. Muhammad Awais, AI Architect}
+}
+
+\maketitle
+
+\section{Introduction}
+Fraudulent job postings on online platforms expose applicants to scams and data theft, making automated detection important. We evaluated Logistic Regression, Linear SVM, and Random Forest on EMSCAD (17,880 postings, 4.84\% fraud) using missingness indicators, text lengths, categorical encoding, and 20,000 TF-IDF uni/bi-grams under a stratified 70/15/15 split with validation threshold tuning. Balanced Linear SVM on combined features achieved the best test fraud F1 of 0.8729 and PR-AUC of 0.9455, outperforming structured-only (0.4352 F1) and text-only (0.8516 F1).
+
+\section{Problem Statement}
+Given a job posting $x$ with text fields (\texttt{title}, \texttt{company\_profile}, \texttt{description}, \texttt{requirements}, \texttt{benefits}), metadata/flags, and engineered missingness/length features, learn $f: x \mapsto y$ where $y \in \{0,1\}$ denotes real ($0$) or fraudulent ($1$) postings. Because fraud is only 4.84\% (866/17,880), accuracy is misleading (always predicting ``real'' gives 95.16\% accuracy with 0.00 fraud recall); fraud F1 and PR-AUC are primary metrics alongside ROC-AUC, precision, and recall.
+
+\section{Dataset Used}
+We used the EMSCAD dataset (\emph{Real or Fake: Fake Job Posting Prediction}, Kaggle: \texttt{shivamb/real-or-fake-fake-jobposting-prediction}), with 17,880 postings and 18 columns across text fields, categorical columns, flags, and binary target \texttt{fraudulent}. No rows were removed; missing text was filled with empty strings for concatenation after splitting, HTML tags and URLs were cleaned, and missingness/length features were computed without fitting preprocessors on validation or test data.
+
+\section{Dataset Statistics}
+Fraudulent postings have shorter average length (282.3 vs.\ 379.5 words for real), high missingness in \texttt{company\_profile}, and higher fraud rates when \texttt{has\_company\_logo}=0 (15.93\% vs.\ 1.99\%) or \texttt{employment\_type} is missing/part-time.
+
+\begin{table}[h!]
+\centering
+\caption{Dataset statistics (EMSCAD, Task B1).}
+\label{tab:stats}
+\scriptsize
+\begin{tabular}{p{2.9cm}p{4.8cm}}
+\toprule
+Property & Value \\
+\midrule
+Samples (cleaned) & 17,880 postings, 18 columns \\
+Features & 5 text, 6 cat., 3 binary, length/missing flags \\
+Target & Binary \texttt{fraudulent} (0 = Real, 1 = Fraud) \\
+Class distribution & 17,014 Real (95.16\%) / 866 Fraud (4.84\%) \\
+Missing values & \texttt{salary\_range} 83.96\%, \texttt{department} 64.58\% \\
+Text word length & Real: mean 379.5; Fraud: mean 282.3 \\
+Vocabulary & TF-IDF (1,2)-grams, max 20,000 (train-fitted) \\
+Train / Val / Test & 12,516 / 2,682 / 2,682 (70\% / 15\% / 15\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.9\columnwidth]{b1_eda.png}
+\caption{EDA summary: column missingness rate.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+Supervised binary classification under severe class imbalance comparing Logistic Regression, Linear SVM, and Random Forest (\texttt{class\_weight="balanced"}). A \texttt{ColumnTransformer} inside a \texttt{Pipeline} applies median imputation and scaling to numeric features, most-frequent imputation and one-hot encoding (\texttt{max\_categories=15}) to categorical features, and sublinear TF-IDF (20,000 word 1--2 grams) to text.
+
+\subsection{Data Split Approach}
+Stratified 70/15/15 train/validation/test split with \texttt{SEED=42} (130 fraud cases in test). All transformers were fitted strictly on the training split to avoid leakage, and decision thresholds were tuned on validation fraud F1 before single test evaluation.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} lists model settings and validation-tuned thresholds (\texttt{SEED=42}).
+
+\begin{table}[h!]
+\centering
+\caption{Hyperparameter and threshold settings.}
+\label{tab:params}
+\scriptsize
+\begin{tabular}{p{2.1cm}p{3.4cm}p{2.0cm}}
+\toprule
+Model & Search / Setting & Selected \\
+\midrule
+Logistic Reg. & \texttt{class\_weight="balanced"}, \texttt{max\_iter=2000}; val grid & Thresh: 0.7320 \\
+Linear SVM & \texttt{class\_weight="balanced"}, \texttt{max\_iter=5000}; val grid & Thresh: 0.2588 \\
+Random Forest & \texttt{n\_estimators=150}, \texttt{class\_weight="balanced"}; val grid & Thresh: 0.3417 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+Table~\ref{tab:results} reports fraud-class metrics on the test set. Linear SVM achieved the highest fraud F1 (0.8729) and PR-AUC (0.9455).
+
+\begin{table}[h!]
+\centering
+\caption{Test-set results on fraud class (best in bold).}
+\label{tab:results}
+\scriptsize
+\begin{tabular}{lccccc}
+\toprule
+Model & Prec. & Rec. & F1 & PR-AUC & ROC-AUC \\
+\midrule
+Logistic Reg. & 0.7794 & \textbf{0.8154} & 0.7970 & 0.9027 & 0.9903 \\
+Linear SVM & \textbf{0.9717} & 0.7923 & \textbf{0.8729} & \textbf{0.9455} & \textbf{0.9907} \\
+Random Forest & 0.8866 & 0.6615 & 0.7577 & 0.8758 & 0.9876 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.9\columnwidth]{b1_results.png}
+\caption{Best-model confusion matrix and test PR curves.}
+\label{fig:results}
+\end{figure}
+
+\subsection{Analysis}
+Always predicting ``real'' gives 95.16\% accuracy with 0.00 fraud recall, confirming accuracy is misleading here. In Linear SVM ablation, structured-only reached F1 = 0.4352 and PR-AUC = 0.4079 (ROC-AUC = 0.9089), text-only reached F1 = 0.8516 and PR-AUC = 0.9182, and combined reached F1 = 0.8729 and PR-AUC = 0.9455 (+0.4377 F1 over structured-only, +0.0213 over text-only). Text provides strong scam wording signals while missingness/logo flags add risk context; false positives occur on sparse or remote-style legitimate ads. Bag-of-ngrams TF-IDF lacks contextual semantics, which is a limitation.
+
+\section{Conclusion}
+Combining structured/missingness features with TF-IDF text and validation-tuned thresholds worked well, with balanced Linear SVM achieving 0.8729 test fraud F1 and 0.9455 PR-AUC. Structured features alone had low fraud precision, and false positives still occurred on brief legitimate postings. Pretrained embeddings and threshold calibration are promising next steps.
+
+\section*{AI Use Disclosure}
+I used Gemini for debugging code, structuring evaluation/ablation, and drafting/formatting this report. I ran all experiments in Colab, verified all metrics against notebook outputs, and take full responsibility for this work.
+
+\begin{thebibliography}{9}
+\bibitem{emscad}
+S. Shivamb, ``Real or Fake: Fake Job Posting Prediction (EMSCAD),'' Kaggle. [Online]. Available: \url{https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction}
+
+\bibitem{sklearn}
+F. Pedregosa et al., ``Scikit-learn: Machine learning in Python,'' \emph{JMLR}, vol. 12, pp. 2825--2830, 2011.
+\end{thebibliography}
+
+\end{document}
