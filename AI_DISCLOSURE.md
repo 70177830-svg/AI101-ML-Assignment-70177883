@@ -24,3 +24,17 @@ Predicting Wine Critic Scores from Tasting Notes and MetadataI used Google Gemin
 ## B3 : E-Commerce Clothing Reviews
 
 I used Google Gemini for generating boilerplate Python code for text cleaning, feature engineering (ColumnTransformer combining TF-IDF with numeric and one-hot encoded categorical features), multi-class and 3-class sentiment re-framing experiments, confusion matrix/diagnostic plotting, and structuring the two-column LaTeX report. The following parts were generated or substantially assisted by AI: notebook data-pipeline/evaluation cells and initial LaTeX report layout drafting. I verified this content by running all cells end-to-end in Google Colab with a fixed random seed, verifying that Recommended IND was excluded to prevent target leakage, and checking all reported metrics and error examples against notebook outputs. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+A3 (Dry Bean Dataset)
+
+Per repository guidelines (raw datasets are excluded from Git), the UCI Dry Bean dataset is not committed directly to this folder. Follow the instructions below to fetch and verify the dataset automatically or manually before running A3_Notebook.ipynb.
+Dataset Details
+Name: Dry Bean Dataset (UCI Machine Learning Repository ID 602)
+Source: UCI ML Repository — Dry Bean Dataset
+Size: 13,611 raw records (13,543 after removing 68 exact duplicates) across 16 continuous morphological features and 7 bean varieties (~2.4 MB CSV / XLSX)
+Automatic Download via Python / Google Colab (Recommended)
+Install the official UCI repository package (ucimlrepo):
+pip install ucimlrepo
+Fetch the dataset directly in Python (already included in Cell 1 of A3_Notebook.ipynb):
+from ucimlrepo import fetch_ucirepo
+dry_bean = fetch_ucirepo(id=602) X = dry_bean.data.features y = dry_bean.data.targets
