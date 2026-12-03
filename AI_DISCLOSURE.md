@@ -35,7 +35,22 @@ Predicting Wine Critic Scores from Tasting Notes and MetadataI used Google Gemin
 
 ## B3 : E-Commerce Clothing Reviews
 
-I used Google Gemini for generating boilerplate Python code for text cleaning, feature engineering (ColumnTransformer combining TF-IDF with numeric and one-hot encoded categorical features), multi-class and 3-class sentiment re-framing experiments, confusion matrix/diagnostic plotting, and structuring the two-column LaTeX report. The following parts were generated or substantially assisted by AI: notebook data-pipeline/evaluation cells and initial LaTeX report layout drafting. I verified this content by running all cells end-to-end in Google Colab with a fixed random seed, verifying that Recommended IND was excluded to prevent target leakage, and checking all reported metrics and error examples against notebook outputs. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+I used Google Gemini for generating boilerplate Python code for text cleaning, feature engineering (ColumnTransformer combining TF-IDF with numeric and one-hot encoded categorical features), multi-class and 3-class sentiment re-framing experiments, confusion matrix/diagnostic plotting, and structuring the two-column LaTeX report. The following parts were generated or substantially assisted by AI: notebook data-pipeline/evaluation cells and initial LaTeX report layout drafting. I verified this content by running all cells end-to-end in Google Colab with a fixed random seed, verifying that Recommended IND was excluded to prevent target leakage, and checking all reported metrics and error examples against notebook outputs. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work
+
+## C1 :  English–Urdu Translation
+
+Per repository guidelines (files > 50 MB and raw datasets are excluded from Git), the OPUS-100 parallel corpus is not committed directly to this folder. Follow the instructions below to fetch and verify the dataset locally or in Google Colab before running C1_notebook.ipynb.
+Dataset Details
+Name: OPUS-100 (en-ur English–Urdu parallel subset)
+Source: Hugging Face Hub — Helsinki-NLP/opus-100
+Size: 753,913 raw training pairs (60,000 cleaned subset used), 2,000 validation pairs, 2,000 test pairs (~125 MB Parquet)
+Automatic Download via Python / Google Colab (Recommended)
+Install the Hugging Face datasets library:
+pip install datasets
+Load the en-ur parallel splits directly in Python (already included in Cell 2 of C1_notebook.ipynb):
+from datasets import load_dataset ds = load_dataset("Helsinki-NLP/opus-100", "en-ur")
+
+
 
 
 
