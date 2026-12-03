@@ -1,0 +1,155 @@
+\documentclass[10pt,twocolumn,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1.4cm, top=1.4cm, bottom=1.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage{hyperref}
+
+\setlength{\columnsep}{0.55cm}
+\titlespacing*{\section}{0pt}{6pt}{3pt}
+\titlespacing*{\subsection}{0pt}{4pt}{2pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\captionsetup{font=small, labelfont=bf}
+
+\begin{document}
+
+\twocolumn[
+\begin{@twocolumnfalse}
+\centering
+{\footnotesize \textbf{THE UNIVERSITY OF LAHORE} $\bullet$ DEPARTMENT OF INTELLIGENT SYSTEMS $\bullet$ AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\par\vspace{4pt}
+{\Large \textbf{Task C1: English-to-Urdu Neural Machine Translation with Attention and Pretrained Transformers}}\par\vspace{4pt}
+{\normalsize \textbf{Alisha Jahangir} $|$ Roll No. \textbf{70177883} $|$ Section \textbf{A}}\par\vspace{2pt}
+{\small Repository: \url{https://github.com/70177883-create/AI101-ML-Assignment-70177883} $|$ Instructor: Dr. Muhammad Awais, AI Architect}\par\vspace{6pt}
+\hrule
+\vspace{8pt}
+\end{@twocolumnfalse}
+]
+
+\section{Introduction}
+Machine translation between English and Urdu bridges communication across distinct linguistic typologies: English follows a Subject--Verb--Object (SVO) order with Latin orthography, whereas Urdu exhibits a Subject--Object--Verb (SOV) structure written right-to-left in Perso-Arabic script with rich morphological inflection. In this work, we implement and compare two neural sequence-to-sequence paradigms on the OPUS-100 English--Urdu parallel corpus: (1) a Bidirectional GRU encoder--decoder with Bahdanau additive attention trained from scratch over a joint SentencePiece BPE vocabulary, and (2) a pretrained MarianMT Transformer (\texttt{Helsinki-NLP/opus-mt-en-ur}) evaluated zero-shot and fine-tuned on domain data. We further analyze greedy versus beam-search decoding and examine failure modes across sentence length bands.
+
+\section{Problem Statement}
+Given an English source token sequence $\mathbf{x} = (x_1, \dots, x_S)$, the task is to model the conditional probability distribution $P(\mathbf{y} \mid \mathbf{x}) = \prod_{t=1}^{T} P(y_t \mid y_{<t}, \mathbf{x})$ to generate a fluent, semantically faithful Urdu translation $\mathbf{y} = (y_1, \dots, y_T)$. Translation quality is evaluated on the official held-out test set using corpus-level SacreBLEU [1] and character $n$-gram F-score ($\text{chrF}$) [2], which captures morphological suffixes in Urdu even when exact word forms differ. Key challenges include removing noisy or non-Urdu target rows without leaking validation/test splits into the subword vocabulary, handling long-range SVO-to-SOV reordering, and mitigating exposure bias in recurrent decoders.
+
+\section{Dataset Used}
+We use the \texttt{en-ur} subset of the OPUS-100 parallel corpus (\texttt{Helsinki-NLP/opus-100}) [3]. The raw dataset contains $753,913$ training pairs alongside official validation ($2,000$ pairs) and test ($2,000$ pairs) splits. To remove noise from web-crawled bitexts, we apply a deterministic four-stage filtering pipeline to the training set: (1) removing empty strings ($753,913$ retained), (2) deduplicating exact sentence pairs ($724,408$ retained), (3) verifying presence of Urdu Unicode script characters \texttt{U+0600--U+06FF} ($722,898$ retained), and (4) enforcing maximum token length $\le 30$ words and source/target length ratio $\le 3.0$ ($431,215$ retained). From this cleaned pool, we sample $60,000$ training pairs ($\text{seed}=42$) while keeping the full $2,000$ validation and $2,000$ test pairs intact.
+
+\section{Dataset Statistics}
+Table~\ref{tab:stats} summarizes the corpus filtering funnel and split statistics. Figure~\ref{fig:eda} illustrates the source English ($13.84$ mean, $13.0$ median words) and target Urdu ($16.02$ mean, $15.0$ median words) length distributions across the $60,000$ training pairs, confirming that Urdu translations require slightly more whitespace-delimited words than English due to postpositions and compound verb constructions.
+
+\begin{table}[htbp]
+\centering
+\caption{OPUS-100 (\texttt{en-ur}) filtering stages and split statistics.}
+\label{tab:stats}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Pipeline Stage / Property} & \textbf{Count / Value} \\
+\midrule
+Raw train / val / test pairs & $753,913$ / $2,000$ / $2,000$ \\
+After deduplication & $724,408$ pairs \\
+After Urdu Unicode filter & $722,898$ pairs \\
+After len ($\le 30$) \& ratio ($\le 3$) & $431,215$ pairs \\
+Sampled training ($\text{seed}=42$) & $60,000$ pairs \\
+Train EN len (mean / median) & $13.84$ / $13.0$ words \\
+Train UR len (mean / median) & $16.02$ / $15.0$ words \\
+Joint SentencePiece BPE vocab & $8,000$ subwords \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\columnwidth]{c1_eda.png}
+  \caption{Sentence word-length distributions on the $60,000$ cleaned training pairs for (left) English source and (right) Urdu target.}
+  \label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+We compare two sequence-to-sequence architectures:
+\begin{enumerate}
+    \item \textbf{BiGRU + Bahdanau Attention (From Scratch):} A 1-layer bidirectional GRU encoder ($\text{emb}=256$, $\text{hid}=256$) concatenated and projected to initialize a unidirectional GRU decoder equipped with additive Bahdanau attention over encoder hidden states, trained with cross-entropy loss (ignoring \texttt{<pad>}), teacher forcing ($0.5$), and gradient clipping ($1.0$).
+    \item \textbf{Pretrained Transformer (\texttt{Helsinki-NLP/opus-mt-en-ur}):} A 6-layer MarianMT encoder--decoder Transformer pretrained on OPUS bitexts, evaluated both zero-shot and after fine-tuning with AdamW on $12,000$ cleaned training pairs.
+\end{enumerate}
+
+\subsection{Data Split Approach}
+To guarantee zero data leakage, all filtering rules and the $8,000$-piece joint SentencePiece BPE model (\texttt{character\_coverage=0.9995}) are fitted exclusively on the $60,000$ training pairs. The official $2,000$ validation pairs monitor epoch loss (reaching minimum validation loss $6.0669$ at Epoch 2), and all reported BLEU and $\text{chrF}$ scores are computed on the untouched $2,000$ test pairs using \texttt{sacrebleu}.
+
+\subsection{Parameter Settings}
+Table~\ref{tab:params} lists the architectural and training configurations for both models.
+
+\begin{table}[htbp]
+\centering
+\caption{Training hyperparameters and decoding configurations.}
+\label{tab:params}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Component} & \textbf{BiGRU + Attn} & \textbf{MarianMT} \\
+\midrule
+Tokenization & Joint BPE ($8\text{k}$) & SentencePiece ($32\text{k}$) \\
+Optimizer / LR & Adam ($10^{-3}$) & AdamW ($3\times 10^{-5}$) \\
+Batch / Epochs & $128$ / $6$ epochs & $32$ / $1$ ep ($12\text{k}$) \\
+Max Length & $45$ subwords & $64$ subwords \\
+Decoding & Greedy / Beam ($4$) & Greedy / Beam ($4$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+Table~\ref{tab:results} summarizes corpus-level SacreBLEU and $\text{chrF}$ across architectures and decoding strategies on the test split.
+
+\begin{table}[htbp]
+\centering
+\caption{Test-set SacreBLEU and $\text{chrF}$ comparison.}
+\label{tab:results}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Model \& Decoding} & \textbf{BLEU} & \textbf{chrF} \\
+\midrule
+BiGRU + Attn (Greedy, $2\text{k}$) & $4.43$ & $19.63$ \\
+BiGRU + Attn (Greedy, $400$) & $4.47$ & --- \\
+BiGRU + Attn (Beam $k=4$, $400$) & $4.59$ & --- \\
+MarianMT Fine-Tuned (Greedy, $2\text{k}$) & $22.67$ & $41.63$ \\
+\textbf{MarianMT Fine-Tuned (Beam $4$, $2\text{k}$)} & $\mathbf{22.85}$ & $\mathbf{41.61}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\columnwidth]{c1_results.png}
+  \caption{(Left) BiGRU+Attention training and validation loss curves; (right) test SacreBLEU stratified across four source length bands.}
+  \label{fig:results}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{From-Scratch RNN vs.\ Pretrained Transformer:} While the scratch BiGRU+Attention model reduces training loss from $5.2315$ to $3.1842$ over $6$ epochs and achieves $4.43$ BLEU ($19.63$ $\text{chrF}$), multi-head self-attention and large-scale pretraining enable fine-tuned MarianMT to achieve $22.85$ BLEU ($41.61$ $\text{chrF}$) with beam search ($k=4$)---more than $5\times$ the BLEU of the recurrent baseline. Beam search ($k=4$) consistently improves SacreBLEU over greedy decoding on both BiGRU ($4.47 \rightarrow 4.59$ on the $400$-sentence subset) and MarianMT ($22.67 \rightarrow 22.85$ on the full $2,000$-sentence test set).
+
+\textbf{Error Analysis by Sentence Length \& Morphology:} Stratifying test BLEU by English source length (Figure~\ref{fig:results}, right) shows strong MarianMT performance on short ($1$--$6$ words, $n=551$: BiGRU $4.35$ vs.\ MarianMT $26.62$), medium ($7$--$12$ words, $n=474$: $5.95$ vs.\ $18.61$), long ($13$--$20$ words, $n=347$: $7.38$ vs.\ $21.09$), and very long ($>20$ words, $n=628$: $3.11$ vs.\ $23.01$) inputs, whereas BiGRU drops sharply on $>20$-word sequences due to recurrent memory decay. Qualitative inspection confirms exact matches on conversational and religious sentences (e.g., \textit{``I'm gonna try my luck.''}), while errors arise on noisy web-crawled reference mismatches and technical acronyms (e.g., \textit{FAL}).
+
+\section{Conclusion}
+We built and evaluated an end-to-end English-to-Urdu NMT pipeline comparing a scratch BiGRU+Bahdanau attention model ($4.43$ BLEU, $19.63$ $\text{chrF}$) against a fine-tuned MarianMT Transformer ($22.85$ BLEU, $41.61$ $\text{chrF}$) on cleaned OPUS-100 bitexts. Pretrained self-attention combined with beam-search decoding ($k=4$) yields substantial gains across all sentence lengths, particularly on $>20$-word clauses ($23.01$ vs.\ $3.11$ BLEU). Future work could incorporate back-translation with monolingual Urdu corpora and minimum-risk training directly optimizing $\text{chrF}$.
+
+\section*{AI Use Disclosure}
+I used Google Gemini for generating boilerplate PyTorch and Hugging Face code for OPUS-100 filtering, SentencePiece BPE training, the BiGRU+Bahdanau attention architecture, beam-search decoding, and structuring the two-column LaTeX report. The following parts were generated or substantially assisted by AI: notebook model/evaluation cells and initial LaTeX layout drafting. I verified all content by executing every cell end-to-end on a T4 GPU in Google Colab (\texttt{SEED = 42}), inspecting generated Urdu translations and figures, and cross-checking every reported metric against console outputs. All experiments, results, and analysis in this report were produced and checked by me, and I take full responsibility for this work.
+
+\begin{thebibliography}{9}
+\bibitem{post} M. Post, ``A call for clarity in reporting BLEU scores,'' in \textit{Proc. WMT}, pp. 186--191, 2018.
+\bibitem{popovic} M. Popovi\'c, ``chrF: character n-gram F-score for automatic MT evaluation,'' in \textit{Proc. WMT}, pp. 392--395, 2015.
+\bibitem{zhang} B. Zhang \textit{et al.}, ``Improving massively multilingual neural machine translation and zero-shot translation,'' in \textit{Proc. ACL}, pp. 1628--1639, 2020.
+\end{thebibliography}
+
+\end{document}
